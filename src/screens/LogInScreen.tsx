@@ -10,11 +10,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { loginUser } from "../services/AuthStorage";
+import { useAuth } from "../context/AuthContext";
 import { resetToMain } from "../navigation/AppNavigator";
 
 export default function LogInScreen() {
   const navigation = useNavigation<any>();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -30,11 +31,13 @@ export default function LogInScreen() {
 
     try {
       setIsSubmitting(true);
-      await loginUser(email, password);
+      await login(email.trim(), password);
       Alert.alert("Welcome Back", "Login successful.");
       resetToMain(navigation);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Login failed.";
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.error ??
+        (error instanceof Error ? error.message : "Login failed.");
       setErrorMessage(message);
     } finally {
       setIsSubmitting(false);

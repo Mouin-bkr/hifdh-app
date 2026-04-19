@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { createUser } from '../services/AuthStorage';
+import { useAuth } from '../context/AuthContext';
 import { resetToGenerator } from '../navigation/AppNavigator';
 
 export default function SignUpScreen() {
   const navigation = useNavigation<any>();
+  const { register } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,11 +34,13 @@ export default function SignUpScreen() {
 
     try {
       setIsSubmitting(true);
-      await createUser(fullName, email, password);
+      await register(email.trim(), password);
       Alert.alert('Account Created', 'Your account is ready.');
       resetToGenerator(navigation);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to create account.';
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.error ??
+        (error instanceof Error ? error.message : 'Failed to create account.');
       setErrorMessage(message);
     } finally {
       setIsSubmitting(false);

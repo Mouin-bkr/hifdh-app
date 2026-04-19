@@ -9,6 +9,7 @@ import {
   replayEvents,
   PROFICIENCY_GRADE_MAP,
   type Proficiency,
+  type Grade,
 } from '@Mouin-bkr/hifdh-core';
 
 export class OfflineError extends Error {
@@ -48,7 +49,7 @@ export const PlanService = {
       });
 
       if (chunk.initialProficiency !== 'New') {
-        const grade = PROFICIENCY_GRADE_MAP[chunk.initialProficiency as Proficiency];
+        const grade = PROFICIENCY_GRADE_MAP[chunk.initialProficiency as Proficiency] as Grade;
         EventRepo.insert({
           id: uuid(),
           userId,

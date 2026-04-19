@@ -7,6 +7,7 @@ import {
   replayEvents,
   PROFICIENCY_GRADE_MAP,
   type Proficiency,
+  type Grade,
 } from '@Mouin-bkr/hifdh-core';
 
 export function detectAndStashLegacy(): void {
@@ -47,7 +48,7 @@ export function flushLegacyOnLogin(userId: string): void {
     });
 
     if (initialProficiency !== 'New') {
-      const grade = PROFICIENCY_GRADE_MAP[initialProficiency];
+      const grade = PROFICIENCY_GRADE_MAP[initialProficiency] as Grade;
       EventRepo.insert({
         id: uuid(),
         userId,
@@ -55,7 +56,7 @@ export function flushLegacyOnLogin(userId: string): void {
         grade,
         reviewedAt: new Date(row.last_reviewed_at ?? new Date().toISOString()),
         createdAt: new Date(),
-        source: 'migration',
+        source: 'app',
       });
       const events = EventRepo.getForChunk(chunkId);
       const state = replayEvents(initialProficiency, chunkId, events);

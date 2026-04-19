@@ -9,8 +9,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppPreferences } from "../context/AppPreferencesContext";
-import { getCurrentUser, logoutUser, type AuthUser } from "../services/AuthStorage";
-import { resetToGenerator } from "../navigation/AppNavigator";
+import { useAuth } from "../context/AuthContext";
+import { useSync } from "../context/SyncContext";
+import { CommonActions } from "@react-navigation/native";
 
 interface ProfileScreenProps {
   navigation: any;
@@ -18,19 +19,11 @@ interface ProfileScreenProps {
 
 export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { language, setLanguage } = useAppPreferences();
+  const { email, logout } = useAuth();
+  const { isOnline, isSyncing, lastSyncAt, syncNow } = useSync();
   const [darkMode, setDarkMode] = useState(false);
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
 
-  useEffect(() => {
-    const loadCurrentUser = async () => {
-      const user = await getCurrentUser();
-      setCurrentUser(user);
-    };
-
-    loadCurrentUser();
-  }, []);
-
-  const displayName = currentUser?.fullName ?? "Guest User";
+  const displayName = email ?? "Guest User";
   const avatarInitial = displayName.charAt(0).toUpperCase() || "G";
 
   const toggleLanguage = () => {
@@ -38,9 +31,15 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   };
 
   const handleLogout = async () => {
-    await logoutUser();
-    resetToGenerator(navigation);
+    await logout();
+    navigation.dispatch(
+      CommonActions.reset({ index: 0, routes: [{ name: "OnboardingStack" }] }),
+    );
   };
+
+  const lastSyncLabel = lastSyncAt
+    ? new Date(lastSyncAt).toLocaleTimeString()
+    : "Never";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -234,6 +233,28 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               <View>
                 <Text style={styles.settingLabel}>Support</Text>
                 <Text style={styles.settingSubtitle}>Get help & feedback</Text>
+              </View>
+            </View>
+            <Text style={styles.settingChevron}>›</Text>
+          </TouchableOpacity>
+
+          {/* Sync */}
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={syncNow}
+            disabled={isSyncing || !isOnline}
+          >
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIconContainer, { backgroundColor: "#e0f2fe" }]}>
+                <Text style={styles.settingIcon}>{isOnline ? "☁️" : "📴"}</Text>
+              </View>
+              <View>
+                <Text style={styles.settingLabel}>
+                  {isSyncing ? "Syncing..." : "Sync Now"}
+                </Text>
+                <Text style={styles.settingSubtitle}>
+                  {isOnline ? `Last: ${lastSyncLabel}` : "Offline"}
+                </Text>
               </View>
             </View>
             <Text style={styles.settingChevron}>›</Text>

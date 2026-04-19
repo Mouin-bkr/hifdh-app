@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer, CommonActions } from '@react-navigation/native';
-import { getCurrentUser } from '../services/AuthStorage';
-import { initDatabase } from '../services/Database';
-import { HifzRepository } from '../services/HifzRepository';
+import { useAuth } from '../context/AuthContext';
+import { PlanRepo } from '../services/db/repositories/PlanRepo';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -163,33 +162,20 @@ function MainTabNavigator() {
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 export function AppNavigator() {
-  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList | null>(null);
+  const { userId, isReady } = useAuth();
 
-  useEffect(() => {
-    const determineRoute = async () => {
-      const user = await getCurrentUser();
-      if (!user) {
-        setInitialRoute('OnboardingStack');
-        return;
-      }
-      // User is logged in — check if they have a plan
-      try {
-        initDatabase();
-        const chunks = HifzRepository.getAllChunks();
-        setInitialRoute(chunks.length > 0 ? 'MainTabs' : 'GeneratorStack');
-      } catch {
-        setInitialRoute('GeneratorStack');
-      }
-    };
-    determineRoute();
-  }, []);
-
-  if (!initialRoute) {
+  if (!isReady) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#10b981" />
       </View>
     );
+  }
+
+  let initialRoute: keyof RootStackParamList = 'OnboardingStack';
+  if (userId) {
+    const plan = PlanRepo.getActiveForUser(userId);
+    initialRoute = plan ? 'MainTabs' : 'GeneratorStack';
   }
 
   return (

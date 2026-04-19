@@ -3,62 +3,57 @@ import { View, Text, StyleSheet, ScrollView, Animated, Easing } from 'react-nati
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AnimatedHeaderProgress from '../shared/components/AnimatedHeaderProgress';
-import { useHifzData } from '../hooks/useHifzData';
-import { HifzRepository } from '../services/HifzRepository';
-// @ts-ignore
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PlanService, OfflineError } from '../services/plans/PlanService';
+import { useAuth } from '../context/AuthContext';
 
 const ONBOARDING_INPUTS_KEY = 'hifz_onboarding_plan_inputs';
 
 export default function GeneratingScreen() {
   const navigation = useNavigation<any>();
+  const { userId } = useAuth();
   const [progress, setProgress] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const checkScale = useRef(new Animated.Value(0.9)).current;
   const hasStartedGeneration = useRef(false);
-  const { generateFromOnboarding } = useHifzData();
 
   useEffect(() => {
-    if (hasStartedGeneration.current) {
-      return;
-    }
-
+    if (hasStartedGeneration.current) return;
+    if (!userId) return;
     hasStartedGeneration.current = true;
 
     const generate = async () => {
       setProgress(15);
-
       try {
         const raw = await AsyncStorage.getItem(ONBOARDING_INPUTS_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
 
-        const realInputs = {
+        const input = {
           divisions: Array.isArray(parsed?.divisions) ? parsed.divisions : [],
-          daily_sessions: Number(parsed?.daily_sessions ?? 2),
-          plan_days: Number(parsed?.plan_days ?? 14),
+          dailySessions: Number(parsed?.daily_sessions ?? 2),
+          planDays: Number(parsed?.plan_days ?? 14),
         };
 
-        await HifzRepository.clearAllChunks();
-        await HifzRepository.clearReviewHistory();
-        console.log('🧹 Cleared old plan. Starting fresh generation...');
-
         setProgress(45);
-        const generated = await generateFromOnboarding(realInputs);
+        const res = await PlanService.generate(userId, input);
         setProgress(85);
-
-        const dueItems = await HifzRepository.getDueChunks();
-        console.log('[PLAN] Generated chunk count:', generated.length);
-        console.log('[PLAN] First 3 due items:', dueItems.slice(0, 3));
+        console.log('[PLAN] chunks:', res.chunks.length, 'assignments:', res.assignments.length);
 
         setProgress(100);
         setIsComplete(true);
-      } catch (error) {
-        console.error('[PLAN] Failed to generate from onboarding', error);
+      } catch (error: any) {
+        if (error instanceof OfflineError) {
+          setErrorMessage('Plan creation needs internet. Connect and retry.');
+        } else {
+          setErrorMessage(error?.response?.data?.error ?? error?.message ?? 'Failed to generate plan.');
+        }
+        console.error('[PLAN] Failed', error);
       }
     };
 
     generate();
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!isComplete) {
@@ -108,8 +103,15 @@ export default function GeneratingScreen() {
               <View style={styles.loadingDot} />
             )}
             <Text style={styles.progressPercentage}>{progress}%</Text>
-            <Text style={styles.progressLabel}>{isComplete ? 'Plan complete' : 'Almost ready!'}</Text>
+            <Text style={styles.progressLabel}>
+              {errorMessage ? 'Failed' : isComplete ? 'Plan complete' : 'Almost ready!'}
+            </Text>
           </View>
+          {errorMessage && (
+            <Text style={{ color: '#dc2626', marginTop: 16, textAlign: 'center', paddingHorizontal: 24 }}>
+              {errorMessage}
+            </Text>
+          )}
         </View>
 
         {/* Instructions */}

@@ -7,9 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHifzData } from '../hooks/useHifzData';
-import { HifzRepository } from '../services/HifzRepository';
 import { Grade, HifzChunk } from '../lib/types';
 import { getDivisionLabel } from '../lib/quranDivisions';
 
@@ -98,32 +96,19 @@ function TaskCard({ task, onRate }: TaskCardProps) {
 }
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
-  const { allChunks, submitReview } = useHifzData();
+  const { allChunks, submitReview, getChunksForDay, getActivePlanDays } = useHifzData();
 
-  const [planDays, setPlanDays] = useState(7);
   const [selectedDay, setSelectedDay] = useState(1);
+  const planDays = getActivePlanDays() || 7;
   const [dayChunks, setDayChunks] = useState<HifzChunk[]>([]);
 
-  // Load plan_days from AsyncStorage
   useEffect(() => {
-    (async () => {
-      const stored = await AsyncStorage.getItem('plan_days');
-      if (stored) setPlanDays(parseInt(stored, 10) || 7);
-    })();
-  }, []);
+    setDayChunks(getChunksForDay(selectedDay));
+  }, [selectedDay, allChunks, getChunksForDay]);
 
-  // Fetch chunks for the selected day using the fixed original_scheduled_day
-  useEffect(() => {
-    const chunks = HifzRepository.getChunksForOriginalDay(selectedDay);
-    setDayChunks(chunks);
-  }, [selectedDay, allChunks]);
-
-  const handleRate = (chunk: HifzChunk, grade: Grade) => {
-    submitReview(chunk, grade);
-    // Refresh after rating – chunks stay on same day, only SM-2 fields update
-    setTimeout(() => {
-      setDayChunks(HifzRepository.getChunksForOriginalDay(selectedDay));
-    }, 100);
+  const handleRate = async (chunk: HifzChunk, grade: Grade) => {
+    await submitReview(chunk, grade);
+    setDayChunks(getChunksForDay(selectedDay));
   };
 
   const today = new Date();
